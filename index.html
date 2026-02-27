@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARXM-256 Encryption Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #03070f;
+  --bg1:      #060d1a;
+  --bg2:      #091526;
+  --panel:    rgba(6,18,36,0.85);
+  --blue:     #00cfff;
+  --blue2:    #0077bb;
+  --green:    #00ff99;
+  --green2:   #00bb66;
+  --orange:   #ff7c3a;
+  --gold:     #ffc93c;
+  --red:      #ff4466;
+  --text:     #b8dcf0;
+  --dim:      #2a5a7a;
+  --gb:       0 0 18px #00cfff88,0 0 50px #00cfff22;
+  --gg:       0 0 18px #00ff9988,0 0 50px #00ff9922;
+  --go:       0 0 18px #ff7c3a88,0 0 50px #ff7c3a22;
+  --ggold:    0 0 18px #ffc93c88,0 0 50px #ffc93c22;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{height:100%}
+body{
+  min-height:100vh;
+  background:var(--bg);
+  font-family:'Exo 2',sans-serif;
+  color:var(--text);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  overflow-x:hidden;
+  padding:20px 16px 40px;
+}
+
+/* ── CANVAS BG ── */
+#bgc{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ── SCANLINES ── */
+body::after{
+  content:'';position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.04) 3px,rgba(0,0,0,0.04) 4px);
+}
+
+/* ── MAIN SHELL ── */
+.shell{
+  position:relative;z-index:2;
+  width:100%;max-width:900px;
+  display:flex;flex-direction:column;
+  align-items:center;gap:28px;
+}
+
+/* ── LOGO BAR ── */
+.logo-bar{
+  display:flex;align-items:center;gap:16px;
+  border-bottom:1px solid rgba(0,207,255,0.15);
+  width:100%;padding-bottom:16px;
+  justify-content:center;
+}
+.logo-icon{
+  width:36px;height:36px;
+  border:2px solid var(--blue);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Share Tech Mono',monospace;
+  font-size:.7rem;color:var(--blue);
+  box-shadow:var(--gb);
+  animation:iconPulse 3s ease-in-out infinite;
+}
+.logo-text{
+  font-family:'Orbitron',monospace;
+  font-size:clamp(.9rem,3vw,1.3rem);
+  font-weight:700;
+  letter-spacing:4px;
+  color:#fff;
+  text-shadow:var(--gb);
+}
+.logo-tag{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.6rem;letter-spacing:3px;
+  color:var(--green);text-shadow:var(--gg);
+  text-transform:uppercase;
+}
+
+/* ── INPUT CARD ── */
+.input-card{
+  width:100%;
+  background:var(--panel);
+  border:1px solid rgba(0,207,255,0.25);
+  border-radius:16px;
+  padding:24px 28px;
+  backdrop-filter:blur(12px);
+  box-shadow:0 0 40px rgba(0,207,255,0.06),inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.input-label{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.65rem;letter-spacing:4px;text-transform:uppercase;
+  color:var(--blue);margin-bottom:12px;display:block;
+}
+.input-row{display:flex;gap:10px;flex-wrap:wrap;}
+.cyber-input{
+  flex:1;min-width:160px;
+  background:rgba(0,15,30,0.8);
+  border:1px solid rgba(0,207,255,0.3);
+  color:#fff;
+  font-family:'Share Tech Mono',monospace;
+  font-size:.95rem;
+  padding:12px 18px;
+  border-radius:8px;
+  outline:none;
+  transition:border-color .3s,box-shadow .3s;
+  /* prevent zoom on iOS */
+  font-size:16px;
+}
+.cyber-input::placeholder{color:var(--dim)}
+.cyber-input:focus{
+  border-color:var(--blue);
+  box-shadow:var(--gb),inset 0 0 20px rgba(0,207,255,0.05);
+}
+.btn-row{display:flex;gap:10px;flex-shrink:0}
+.btn{
+  padding:12px 24px;
+  border-radius:8px;
+  border:1px solid;
+  font-family:'Orbitron',monospace;
+  font-size:.65rem;font-weight:700;
+  letter-spacing:3px;text-transform:uppercase;
+  cursor:pointer;
+  transition:all .2s;
+  display:flex;align-items:center;gap:8px;
+  -webkit-tap-highlight-color:transparent;
+  white-space:nowrap;
+}
+.btn-enc{
+  background:rgba(0,207,255,0.1);
+  border-color:var(--blue);color:var(--blue);
+}
+.btn-enc:hover{background:rgba(0,207,255,0.2);box-shadow:var(--gb);}
+.btn-dec{
+  background:rgba(0,255,153,0.08);
+  border-color:var(--green);color:var(--green);
+}
+.btn-dec:hover{background:rgba(0,255,153,0.18);box-shadow:var(--gg);}
+.btn:active{transform:scale(.97)}
+.btn-icon{font-size:.9rem}
+.btn:disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+
+/* ── STATUS BAR ── */
+.status-bar{
+  width:100%;
+  display:flex;align-items:center;gap:12px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:.7rem;letter-spacing:2px;
+  color:var(--dim);
+  height:20px;
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--dim);flex-shrink:0;
+  transition:all .3s;
+}
+.status-dot.enc{background:var(--blue);box-shadow:var(--gb);animation:blink .8s step-end infinite}
+.status-dot.dec{background:var(--green);box-shadow:var(--gg);animation:blink .8s step-end infinite}
+.status-dot.done{background:var(--green);box-shadow:var(--gg);animation:none}
+.status-text{transition:color .3s}
+
+/* ── PIPELINE CONTAINER ── */
+.pipeline-wrap{
+  width:100%;
+  background:var(--panel);
+  border:1px solid rgba(0,207,255,0.18);
+  border-radius:16px;
+  padding:28px 20px 24px;
+  backdrop-filter:blur(12px);
+  box-shadow:0 0 40px rgba(0,207,255,0.05),inset 0 1px 0 rgba(255,255,255,0.03);
+  min-height:200px;
+  display:flex;flex-direction:column;
+  gap:20px;
+}
+.pipeline-mode-label{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.6rem;letter-spacing:4px;text-transform:uppercase;
+  text-align:center;
+  transition:color .4s;
+}
+.mode-enc{color:var(--blue)}
+.mode-dec{color:var(--green)}
+
+/* ── CHAR QUEUE ── */
+.char-queue{
+  display:flex;flex-wrap:wrap;gap:6px;
+  justify-content:center;min-height:28px;
+}
+.cq-chip{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.7rem;padding:3px 8px;
+  border-radius:5px;
+  border:1px solid rgba(0,207,255,0.2);
+  background:rgba(0,207,255,0.05);
+  color:var(--dim);
+  transition:all .3s;
+}
+.cq-chip.current{
+  border-color:var(--blue);color:var(--blue);
+  box-shadow:var(--gb);background:rgba(0,207,255,0.12);
+  transform:scale(1.1);
+}
+.cq-chip.done{
+  border-color:rgba(0,255,153,.3);color:var(--green2);
+  background:rgba(0,255,153,.05);
+}
+
+/* ── PIPELINE ROW ── */
+.pipeline{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  flex-wrap:nowrap;
+  overflow-x:auto;
+  padding:4px 0 12px;
+  /* hide scrollbar */
+  scrollbar-width:none;
+}
+.pipeline::-webkit-scrollbar{display:none}
+
+/* ── STEP BOX ── */
+.step{
+  display:flex;flex-direction:column;
+  align-items:center;gap:8px;
+  flex-shrink:0;
+}
+.step-box{
+  width:clamp(64px,10vw,86px);
+  height:clamp(64px,10vw,86px);
+  border-radius:12px;
+  border:1px solid rgba(0,207,255,0.2);
+  background:rgba(0,15,30,.6);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:4px;
+  position:relative;
+  transition:all .35s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+/* corner accents */
+.step-box::before,.step-box::after{
+  content:'';position:absolute;
+  width:10px;height:10px;
+  border-color:var(--blue2);border-style:solid;
+  transition:border-color .3s;
+}
+.step-box::before{top:4px;left:4px;border-width:1px 0 0 1px}
+.step-box::after{bottom:4px;right:4px;border-width:0 1px 1px 0}
+
+.step-op{
+  font-family:'Share Tech Mono',monospace;
+  font-size:clamp(.85rem,2.5vw,1.1rem);font-weight:700;
+  color:var(--dim);transition:all .35s;
+  line-height:1;
+}
+.step-val{
+  font-family:'Share Tech Mono',monospace;
+  font-size:clamp(.6rem,1.8vw,.75rem);
+  color:var(--dim);transition:all .35s;
+  min-height:1em;text-align:center;
+}
+.step-lbl{
+  font-family:'Share Tech Mono',monospace;
+  font-size:clamp(.5rem,1.5vw,.58rem);
+  letter-spacing:2px;text-transform:uppercase;
+  color:var(--dim);transition:color .35s;
+  text-align:center;max-width:90px;
+}
+
+/* Active states per step type */
+.step.plain  .step-box{border-color:var(--blue);background:rgba(0,207,255,.08);box-shadow:var(--gb),inset 0 0 30px rgba(0,207,255,.05)}
+.step.plain  .step-box::before,.step.plain  .step-box::after{border-color:var(--blue)}
+.step.plain  .step-op,.step.plain  .step-val{color:var(--blue);text-shadow:var(--gb)}
+.step.plain  .step-lbl{color:var(--text)}
+
+.step.add    .step-box{border-color:var(--green);background:rgba(0,255,153,.07);box-shadow:var(--gg),inset 0 0 30px rgba(0,255,153,.04)}
+.step.add    .step-box::before,.step.add    .step-box::after{border-color:var(--green)}
+.step.add    .step-op,.step.add    .step-val{color:var(--green);text-shadow:var(--gg)}
+.step.add    .step-lbl{color:var(--text)}
+
+.step.rot    .step-box{border-color:var(--blue);background:rgba(0,207,255,.07);box-shadow:var(--gb),inset 0 0 30px rgba(0,207,255,.04)}
+.step.rot    .step-box::before,.step.rot    .step-box::after{border-color:var(--blue)}
+.step.rot    .step-op{color:var(--blue);text-shadow:var(--gb);animation:spinOp .6s ease}
+.step.rot    .step-val{color:var(--blue)}
+.step.rot    .step-lbl{color:var(--text)}
+
+.step.xor    .step-box{border-color:var(--orange);background:rgba(255,124,58,.07);box-shadow:var(--go),inset 0 0 30px rgba(255,124,58,.04);animation:flashBox .5s ease}
+.step.xor    .step-box::before,.step.xor    .step-box::after{border-color:var(--orange)}
+.step.xor    .step-op,.step.xor    .step-val{color:var(--orange);text-shadow:var(--go)}
+.step.xor    .step-lbl{color:var(--text)}
+
+.step.mul    .step-box{border-color:var(--gold);background:rgba(255,201,60,.07);box-shadow:var(--ggold),inset 0 0 30px rgba(255,201,60,.04);animation:scalePop .5s ease}
+.step.mul    .step-box::before,.step.mul    .step-box::after{border-color:var(--gold)}
+.step.mul    .step-op,.step.mul    .step-val{color:var(--gold);text-shadow:var(--ggold)}
+.step.mul    .step-lbl{color:var(--text)}
+
+.step.cipher .step-box{border-color:var(--red);background:rgba(255,68,102,.08);box-shadow:0 0 18px #ff446688,0 0 50px #ff446622,inset 0 0 30px rgba(255,68,102,.05)}
+.step.cipher .step-box::before,.step.cipher .step-box::after{border-color:var(--red)}
+.step.cipher .step-op,.step.cipher .step-val{color:var(--red);text-shadow:0 0 18px #ff446688}
+.step.cipher .step-lbl{color:var(--text)}
+
+.step.recovered .step-box{border-color:var(--green);background:rgba(0,255,153,.1);box-shadow:var(--gg),inset 0 0 30px rgba(0,255,153,.05)}
+.step.recovered .step-op,.step.recovered .step-val{color:var(--green);text-shadow:var(--gg)}
+.step.recovered .step-lbl{color:var(--text)}
+
+/* ── ARROWS ── */
+.arr{
+  flex-shrink:0;
+  display:flex;align-items:center;
+  padding:0 2px;
+  position:relative;
+}
+.arr-track{
+  width:clamp(18px,3.5vw,44px);height:2px;
+  background:rgba(0,207,255,0.12);
+  position:relative;overflow:visible;
+  transition:background .35s,box-shadow .35s;
+}
+.arr-track::after{
+  content:'';position:absolute;
+  right:-5px;top:-3px;
+  border:4px solid transparent;
+  border-left:6px solid rgba(0,207,255,0.15);
+  transition:border-left-color .35s;
+}
+.arr.active .arr-track{
+  background:linear-gradient(90deg,var(--blue),var(--green));
+  box-shadow:0 0 10px var(--blue);
+}
+.arr.active .arr-track::after{border-left-color:var(--green)}
+/* reverse for decrypt */
+.arr.rev .arr-track{transform:scaleX(-1)}
+/* particle */
+.arr-dot{
+  position:absolute;top:-4px;left:0;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--blue);box-shadow:0 0 8px var(--blue);
+  opacity:0;pointer-events:none;
+}
+.arr.active .arr-dot{animation:flowDot .6s ease forwards}
+
+/* ── OUTPUT ROW ── */
+.output-row{
+  display:flex;gap:8px;flex-wrap:wrap;
+  justify-content:center;min-height:36px;
+  align-items:center;
+}
+.out-chip{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.75rem;padding:5px 10px;
+  border-radius:6px;
+  border:1px solid;
+  animation:chipIn .3s ease both;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+}
+.out-chip.enc-chip{
+  border-color:rgba(255,68,102,.4);
+  background:rgba(255,68,102,.08);
+  color:var(--red);
+}
+.out-chip.dec-chip{
+  border-color:rgba(0,255,153,.4);
+  background:rgba(0,255,153,.08);
+  color:var(--green);
+}
+.out-chip .ch-raw{font-size:.55rem;color:var(--dim);letter-spacing:1px}
+
+/* ── LOCK BADGE ── */
+.lock-badge{
+  display:flex;align-items:center;gap:10px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:.7rem;letter-spacing:3px;text-transform:uppercase;
+  opacity:0;transition:opacity .5s;
+  padding:8px 16px;border-radius:40px;
+  border:1px solid;
+}
+.lock-badge.show{opacity:1}
+.lock-badge.enc-badge{border-color:rgba(255,68,102,.3);color:var(--red)}
+.lock-badge.dec-badge{border-color:rgba(0,255,153,.3);color:var(--green)}
+.lock-anim{font-size:1.3rem;animation:lockBounce 1.5s ease-in-out 3}
+
+/* ── MODULAR HINT ── */
+.mod-hint{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.62rem;letter-spacing:2px;
+  color:var(--dim);text-align:center;
+  padding:6px 14px;
+  border:1px dashed rgba(255,201,60,.15);
+  border-radius:40px;
+  background:rgba(255,201,60,.03);
+}
+.mod-hint span{color:var(--gold)}
+
+/* ── PROGRESS BAR ── */
+.prog-wrap{width:100%;height:2px;background:rgba(0,207,255,.08);border-radius:2px;overflow:hidden}
+.prog-bar{height:100%;width:0%;border-radius:2px;transition:width .3s linear}
+.prog-bar.enc-prog{background:linear-gradient(90deg,var(--blue),var(--red))}
+.prog-bar.dec-prog{background:linear-gradient(90deg,var(--red),var(--green))}
+
+/* ── KEYFRAMES ── */
+@keyframes iconPulse{0%,100%{box-shadow:var(--gb)}50%{box-shadow:0 0 30px #00cfff,0 0 80px #00cfff44}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes spinOp{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+@keyframes flashBox{0%,100%{opacity:1}40%{opacity:.15}70%{opacity:1}}
+@keyframes scalePop{0%,100%{transform:scale(1)}40%{transform:scale(1.18)}70%{transform:scale(.96)}}
+@keyframes flowDot{0%{left:0;opacity:1}100%{left:100%;opacity:0}}
+@keyframes chipIn{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes lockBounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}70%{transform:translateY(2px)}}
+@keyframes gradPulse{0%,100%{opacity:.7}50%{opacity:1}}
+
+/* ── RESPONSIVE ── */
+@media(max-width:600px){
+  .step-box{width:58px;height:58px}
+  .arr-track{width:12px}
+  .input-row{flex-direction:column}
+  .btn-row{width:100%}
+  .btn{flex:1;justify-content:center}
+}
+</style>
+</head>
+<body>
+<canvas id="bgc"></canvas>
+
+<div class="shell">
+
+  <!-- LOGO -->
+  <div class="logo-bar">
+    <div class="logo-icon">A256</div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <div class="logo-text">ARXM-256</div>
+      <div class="logo-tag">Add · Rotate · XOR · Multiply</div>
+    </div>
+  </div>
+
+  <!-- INPUT CARD -->
+  <div class="input-card">
+    <span class="input-label">↳ Enter text to encrypt</span>
+    <div class="input-row">
+      <input class="cyber-input" id="txt" type="text" placeholder="e.g.  HELLO" maxlength="20" autocomplete="off" spellcheck="false">
+      <div class="btn-row">
+        <button class="btn btn-enc" id="btnEnc"><span class="btn-icon">🔒</span>Encrypt</button>
+        <button class="btn btn-dec" id="btnDec"><span class="btn-icon">🔓</span>Decrypt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS -->
+  <div class="status-bar">
+    <div class="status-dot" id="sDot"></div>
+    <span class="status-text" id="sTxt">ready · enter text and press encrypt or decrypt</span>
+  </div>
+
+  <!-- PIPELINE CARD -->
+  <div class="pipeline-wrap" id="pWrap">
+
+    <div class="pipeline-mode-label mode-enc" id="modeLabel">encryption pipeline</div>
+
+    <!-- CHAR QUEUE -->
+    <div class="char-queue" id="charQueue"></div>
+
+    <!-- PROGRESS -->
+    <div class="prog-wrap"><div class="prog-bar enc-prog" id="progBar"></div></div>
+
+    <!-- PIPELINE -->
+    <div class="pipeline" id="pipeline">
+
+      <!-- STEP 0: INPUT -->
+      <div class="step" id="s0">
+        <div class="step-box">
+          <div class="step-op" id="s0op">?</div>
+          <div class="step-val" id="s0val"></div>
+        </div>
+        <div class="step-lbl" id="s0lbl">Input</div>
+      </div>
+
+      <div class="arr" id="a0"><div class="arr-track"><div class="arr-dot"></div></div></div>
+
+      <!-- STEP 1: ADD/SUB -->
+      <div class="step" id="s1">
+        <div class="step-box">
+          <div class="step-op" id="s1op">+17</div>
+          <div class="step-val" id="s1val"></div>
+        </div>
+        <div class="step-lbl" id="s1lbl">Add 17</div>
+      </div>
+
+      <div class="arr" id="a1"><div class="arr-track"><div class="arr-dot"></div></div></div>
+
+      <!-- STEP 2: ROTATE -->
+      <div class="step" id="s2">
+        <div class="step-box">
+          <div class="step-op" id="s2op">↺5</div>
+          <div class="step-val" id="s2val"></div>
+        </div>
+        <div class="step-lbl" id="s2lbl">Rot L5</div>
+      </div>
+
+      <div class="arr" id="a2"><div class="arr-track"><div class="arr-dot"></div></div></div>
+
+      <!-- STEP 3: XOR -->
+      <div class="step" id="s3">
+        <div class="step-box">
+          <div class="step-op" id="s3op">⊕26</div>
+          <div class="step-val" id="s3val"></div>
+        </div>
+        <div class="step-lbl" id="s3lbl">XOR 26</div>
+      </div>
+
+      <div class="arr" id="a3"><div class="arr-track"><div class="arr-dot"></div></div></div>
+
+      <!-- STEP 4: MUL -->
+      <div class="step" id="s4">
+        <div class="step-box">
+          <div class="step-op" id="s4op">×3</div>
+          <div class="step-val" id="s4val"></div>
+        </div>
+        <div class="step-lbl" id="s4lbl">Mul ×3</div>
+      </div>
+
+      <div class="arr" id="a4"><div class="arr-track"><div class="arr-dot"></div></div></div>
+
+      <!-- STEP 5: OUTPUT -->
+      <div class="step" id="s5">
+        <div class="step-box">
+          <div class="step-op" id="s5op">C</div>
+          <div class="step-val" id="s5val"></div>
+        </div>
+        <div class="step-lbl" id="s5lbl">Cipher</div>
+      </div>
+
+    </div><!-- /pipeline -->
+
+    <!-- OUTPUT CHIPS + LOCK BADGE -->
+    <div class="output-row" id="outRow"></div>
+    <div style="display:flex;justify-content:center">
+      <div class="lock-badge" id="lockBadge">
+        <span class="lock-anim" id="lockIcon">🔒</span>
+        <span id="lockTxt">encrypted</span>
+      </div>
+    </div>
+
+    <!-- MOD HINT -->
+    <div class="mod-hint">
+      inverse key: <span>3 × 171 ≡ 1 (mod 256)</span> · decrypt uses ×171
+    </div>
+
+  </div><!-- /pipeline-wrap -->
+
+</div><!-- /shell -->
+
+<script>
+/* ══════════════════════════════════
+   BINARY RAIN BACKGROUND
+══════════════════════════════════ */
+(()=>{
+  const c=document.getElementById('bgc');
+  const x=c.getContext('2d');
+  let W,H,cols,drops;
+  const FS=13;
+  function rsz(){
+    W=c.width=innerWidth;H=c.height=innerHeight;
+    cols=Math.floor(W/FS);
+    drops=Array.from({length:cols},()=>Math.random()*H/FS);
+  }
+  addEventListener('resize',rsz);rsz();
+  setInterval(()=>{
+    x.fillStyle='rgba(3,7,15,0.07)';
+    x.fillRect(0,0,W,H);
+    for(let i=0;i<cols;i++){
+      const r=Math.random();
+      x.fillStyle=r>.985?'#00ff99':r>.97?'rgba(0,207,255,.8)':'rgba(0,60,90,.2)';
+      x.font=`${FS}px Share Tech Mono,monospace`;
+      x.fillText(Math.random()>.5?'1':'0',i*FS,drops[i]*FS);
+      if(drops[i]*FS>H&&Math.random()>.975)drops[i]=0;
+      drops[i]+=.38;
+    }
+  },50);
+})();
+
+/* ══════════════════════════════════
+   ARXM-256 MATH
+══════════════════════════════════ */
+const rotL=(b,n)=>{b&=0xFF;n&=7;return((b<<n)|(b>>(8-n)))&0xFF};
+const rotR=(b,n)=>{b&=0xFF;n&=7;return((b>>n)|(b<<(8-n)))&0xFF};
+
+function encrypt(p){
+  const a=(p+17)&0xFF;
+  const r=rotL(a,5);
+  const x=(r^26)&0xFF;
+  const m=(x*3)&0xFF;
+  return[p,a,r,x,m];
+}
+function decrypt(c){
+  const x=(c*171)&0xFF;
+  const r=(x^26)&0xFF;
+  const a=rotR(r,5);
+  const p=(a-17+256)&0xFF;
+  return[c,x,r,a,p];
+}
+
+const toHex=v=>'0x'+v.toString(16).toUpperCase().padStart(2,'0');
+
+/* ══════════════════════════════════
+   DOM REFS
+══════════════════════════════════ */
+const $=id=>document.getElementById(id);
+const txt=$('txt'),btnEnc=$('btnEnc'),btnDec=$('btnDec');
+const sDot=$('sDot'),sTxt=$('sTxt');
+const modeLabel=$('modeLabel');
+const charQueue=$('charQueue');
+const progBar=$('progBar');
+const outRow=$('outRow');
+const lockBadge=$('lockBadge'),lockIcon=$('lockIcon'),lockTxt=$('lockTxt');
+
+const steps=['s0','s1','s2','s3','s4','s5'];
+const arrows=['a0','a1','a2','a3','a4'];
+
+const ENC_CLASSES=['plain','add','rot','xor','mul','cipher'];
+const DEC_CLASSES=['cipher','mul','xor','rot','add','recovered'];
+
+const ENC_OPS=[null,'+17','↺5','⊕26','×3',null];
+const DEC_OPS=[null,'×171','⊕26','↻5','−17',null];
+
+const ENC_LBLS=['Input','Add 17','Rot L5','XOR 26','Mul ×3','Cipher'];
+const DEC_LBLS=['Cipher','×171','XOR 26','Rot R5','Sub 17','Recovered'];
+
+/* ══════════════════════════════════
+   STATE
+══════════════════════════════════ */
+let running=false;
+let timers=[];
+let encResults=[];   // store cipher bytes for decrypt input
+
+/* ══════════════════════════════════
+   HELPERS
+══════════════════════════════════ */
+function cancel(){timers.forEach(clearTimeout);timers=[];running=false;}
+function later(fn,ms){const t=setTimeout(fn,ms);timers.push(t);return t;}
+
+function setStatus(mode,msg){
+  sDot.className='status-dot'+(mode?' '+mode:'');
+  sTxt.textContent=msg;
+}
+
+function resetPipeline(isEnc){
+  // Set ops/labels for direction
+  const ops=isEnc?ENC_OPS:DEC_OPS;
+  const lbls=isEnc?ENC_LBLS:DEC_LBLS;
+  steps.forEach((id,i)=>{
+    const el=$(id);
+    el.className='step';
+    $(`${id}op`).textContent=ops[i]||'?';
+    $(`${id}val`).textContent='';
+    $(`${id}lbl`).textContent=lbls[i];
+  });
+  arrows.forEach(id=>{
+    const el=$(id);
+    el.classList.remove('active','rev');
+    if(!isEnc)el.classList.add('rev');
+    // reset particle
+    const dot=el.querySelector('.arr-dot');
+    dot.style.animation='none';void dot.offsetWidth;dot.style.animation='';
+  });
+  modeLabel.className='pipeline-mode-label '+(isEnc?'mode-enc':'mode-dec');
+  modeLabel.textContent=isEnc?'encryption pipeline':'decryption pipeline';
+  outRow.innerHTML='';
+  progBar.style.width='0%';
+  progBar.className='prog-bar '+(isEnc?'enc-prog':'dec-prog');
+  lockBadge.className='lock-badge '+(isEnc?'enc-badge':'dec-badge');
+  lockBadge.classList.remove('show');
+}
+
+function activateStep(idx,classType,opVal,byteVal){
+  const el=$(steps[idx]);
+  el.className='step '+classType;
+  if(opVal)$(`${steps[idx]}op`).textContent=opVal;
+  $(`${steps[idx]}val`).textContent=byteVal!==undefined?toHex(byteVal):'';
+  // fire arrow before this step
+  if(idx>0){
+    const arr=$(arrows[idx-1]);
+    arr.classList.add('active');
+    const dot=arr.querySelector('.arr-dot');
+    dot.style.animation='none';void dot.offsetWidth;
+    dot.style.animation='';
+  }
+}
+
+function addOutputChip(label,hex,isEnc){
+  const chip=document.createElement('div');
+  chip.className='out-chip '+(isEnc?'enc-chip':'dec-chip');
+  chip.style.animationDelay=(outRow.children.length*80)+'ms';
+  chip.innerHTML=`<span>${hex}</span><span class="ch-raw">${label}</span>`;
+  outRow.appendChild(chip);
+}
+
+function buildCharQueue(chars,isEnc){
+  charQueue.innerHTML='';
+  chars.forEach(ch=>{
+    const d=document.createElement('div');
+    d.className='cq-chip';
+    d.textContent=isEnc?`'${ch}'`:toHex(ch.charCodeAt?ch.charCodeAt(0):ch);
+    charQueue.appendChild(d);
+  });
+}
+
+/* ══════════════════════════════════
+   ANIMATE ONE CHARACTER
+══════════════════════════════════ */
+const BEAT=520; // ms per step
+
+function animateChar(values,classes,ops,lbls,charIdx,total,isEnc,onDone){
+  const progress=(charIdx/total)*100;
+  progBar.style.width=progress+'%';
+
+  // highlight queue
+  const chips=charQueue.querySelectorAll('.cq-chip');
+  chips.forEach((c,i)=>{
+    c.classList.toggle('current',i===charIdx);
+    if(i<charIdx)c.classList.add('done');
+  });
+
+  // reset all steps
+  steps.forEach((id,i)=>{
+    $(id).className='step';
+    $(`${id}val`).textContent='';
+    $(`${id}op`).textContent=ops[i]||'?';
+    $(`${id}lbl`).textContent=lbls[i];
+  });
+  arrows.forEach(id=>$(id).classList.remove('active'));
+
+  for(let s=0;s<6;s++){
+    ((si)=>{
+      later(()=>{
+        activateStep(si,classes[si],ops[si],values[si]);
+      },si*BEAT);
+    })(s);
+  }
+
+  later(()=>{
+    // add output chip
+    if(isEnc){
+      addOutputChip(`'${String.fromCharCode(values[0])}'`,toHex(values[5]),true);
+    } else {
+      addOutputChip(toHex(values[0]),`'${String.fromCharCode(values[5])}'`,false);
+    }
+    progBar.style.width=(((charIdx+1)/total)*100)+'%';
+    onDone();
+  }, 6*BEAT+100);
+}
+
+/* ══════════════════════════════════
+   RUN FULL ENCRYPT
+══════════════════════════════════ */
+function runEncrypt(){
+  const input=txt.value.trim();
+  if(!input){txt.focus();return;}
+  cancel();running=true;
+  encResults=[];
+  btnEnc.disabled=true;btnDec.disabled=true;
+
+  const chars=input.split('');
+  buildCharQueue(chars,true);
+  resetPipeline(true);
+  setStatus('enc','encrypting · processing '+chars.length+' character'+(chars.length>1?'s':''));
+
+  let idx=0;
+  function next(){
+    if(idx>=chars.length){
+      // done
+      running=false;
+      btnEnc.disabled=false;btnDec.disabled=false;
+      progBar.style.width='100%';
+      setStatus('done','encryption complete · '+chars.length+' byte'+(chars.length>1?'s':'')+' encrypted');
+      lockBadge.className='lock-badge enc-badge show';
+      lockIcon.textContent='🔒';lockTxt.textContent='encrypted';
+      charQueue.querySelectorAll('.cq-chip').forEach(c=>c.classList.add('done'));
+      return;
+    }
+    const p=chars[idx].charCodeAt(0);
+    const [p0,a,r,x,m]=encrypt(p);
+    encResults.push(m);
+    const values=[p0,a,r,x,m,m];
+    const classes=ENC_CLASSES;
+    const ops=['?','+17','↺5','⊕26','×3','C'];
+    ops[0]=`'${chars[idx]}'`;
+    animateChar(values,classes,ops,ENC_LBLS,idx,chars.length,true,()=>{
+      idx++;
+      later(next, 260);
+    });
+  }
+  next();
+}
+
+/* ══════════════════════════════════
+   RUN FULL DECRYPT
+══════════════════════════════════ */
+function runDecrypt(){
+  // use stored cipher bytes if available, else try raw input as hex/decimal
+  let cipherBytes=[];
+  if(encResults.length>0){
+    cipherBytes=encResults.slice();
+  } else {
+    // parse input: could be hex bytes "0xAB 0xCD" or plain text to decrypt
+    const raw=txt.value.trim();
+    if(!raw){txt.focus();return;}
+    // try to parse space-separated hex
+    const parts=raw.split(/\s+/);
+    let ok=true;
+    for(const p of parts){
+      const v=parseInt(p,16);
+      if(isNaN(v)||v<0||v>255){ok=false;break;}
+      cipherBytes.push(v);
+    }
+    if(!ok){
+      // treat as ASCII input to decrypt
+      cipherBytes=raw.split('').map(c=>c.charCodeAt(0));
+    }
+  }
+
+  if(!cipherBytes.length)return;
+  cancel();running=true;
+  btnEnc.disabled=true;btnDec.disabled=true;
+
+  buildCharQueue(cipherBytes,false);
+  resetPipeline(false);
+  setStatus('dec','decrypting · processing '+cipherBytes.length+' byte'+(cipherBytes.length>1?'s':''));
+
+  const decOps=[null,'×171','⊕26','↻5','−17',null];
+  const decClasses=DEC_CLASSES;
+
+  let idx=0;
+  function next(){
+    if(idx>=cipherBytes.length){
+      running=false;
+      btnEnc.disabled=false;btnDec.disabled=false;
+      progBar.style.width='100%';
+      setStatus('done','decryption complete · original text restored');
+      lockBadge.className='lock-badge dec-badge show';
+      lockIcon.textContent='🔓';lockTxt.textContent='decrypted';
+      charQueue.querySelectorAll('.cq-chip').forEach(c=>c.classList.add('done'));
+      encResults=[];
+      return;
+    }
+    const c=cipherBytes[idx];
+    const [c0,x,r,a,p]=decrypt(c);
+    const values=[c0,x,r,a,p,p];
+    const ops=[toHex(c0),'×171','⊕26','↻5','−17',`'${String.fromCharCode(p)}'`];
+    animateChar(values,decClasses,ops,DEC_LBLS,idx,cipherBytes.length,false,()=>{
+      idx++;
+      later(next,260);
+    });
+  }
+  next();
+}
+
+/* ══════════════════════════════════
+   EVENTS
+══════════════════════════════════ */
+btnEnc.addEventListener('click',runEncrypt);
+btnDec.addEventListener('click',runDecrypt);
+txt.addEventListener('keydown',e=>{
+  if(e.key==='Enter')runEncrypt();
+});
+
+// initial idle state
+steps.forEach((id,i)=>{
+  $(`${id}op`).textContent=ENC_OPS[i]||['?','','','','','C'][i];
+  $(`${id}lbl`).textContent=ENC_LBLS[i];
+});
+</script>
+</body>
+</html>
