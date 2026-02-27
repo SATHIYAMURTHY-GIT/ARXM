@@ -268,9 +268,10 @@ body::after{
 }
 .step-val{
   font-family:'Share Tech Mono',monospace;
-  font-size:clamp(.6rem,1.8vw,.75rem);
+  font-size:clamp(.65rem,2vw,.8rem);
   color:var(--dim);transition:all .35s;
   min-height:1em;text-align:center;
+  font-weight:600;
 }
 .step-lbl{
   font-family:'Share Tech Mono',monospace;
@@ -421,13 +422,88 @@ body::after{
 @keyframes lockBounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}70%{transform:translateY(2px)}}
 @keyframes gradPulse{0%,100%{opacity:.7}50%{opacity:1}}
 
+/* ── FINAL RESULT BOX ── */
+.final-box{
+  width:100%;
+  border-radius:12px;
+  padding:20px 24px;
+  text-align:center;
+  opacity:0;
+  transform:translateY(12px);
+  transition:opacity .5s ease, transform .5s ease;
+  pointer-events:none;
+}
+.final-box.show-enc{
+  opacity:1;transform:translateY(0);pointer-events:auto;
+  background:rgba(255,68,102,.06);
+  border:1px solid rgba(255,68,102,.35);
+  box-shadow:0 0 30px rgba(255,68,102,.12), inset 0 0 40px rgba(255,68,102,.04);
+}
+.final-box.show-dec{
+  opacity:1;transform:translateY(0);pointer-events:auto;
+  background:rgba(0,255,153,.05);
+  border:1px solid rgba(0,255,153,.35);
+  box-shadow:0 0 30px rgba(0,255,153,.12), inset 0 0 40px rgba(0,255,153,.04);
+}
+.final-label{
+  font-family:'Share Tech Mono',monospace;
+  font-size:.58rem;letter-spacing:5px;text-transform:uppercase;
+  margin-bottom:14px;
+}
+.show-enc .final-label{color:var(--red)}
+.show-dec .final-label{color:var(--green)}
+
+.final-content{
+  display:flex;flex-wrap:wrap;gap:8px;
+  justify-content:center;align-items:center;
+  min-height:36px;
+}
+
+/* decimal cipher numbers */
+.final-num{
+  font-family:'Orbitron',monospace;
+  font-size:clamp(.95rem,3vw,1.3rem);
+  font-weight:700;
+  color:var(--red);
+  text-shadow:0 0 16px #ff446688,0 0 40px #ff446622;
+  animation:numIn .4s cubic-bezier(.34,1.56,.64,1) both;
+  display:inline-block;
+}
+.final-sep{
+  color:var(--dim);
+  font-family:'Share Tech Mono',monospace;
+  font-size:1rem;
+}
+
+/* plaintext restore */
+.final-plain{
+  font-family:'Orbitron',monospace;
+  font-size:clamp(1.4rem,5vw,2.2rem);
+  font-weight:700;
+  color:var(--green);
+  text-shadow:0 0 20px #00ff9988,0 0 60px #00ff9933;
+  letter-spacing:6px;
+  animation:plainReveal .7s cubic-bezier(.34,1.56,.64,1) both;
+  display:inline-block;
+}
+
+@keyframes numIn{
+  from{opacity:0;transform:scale(.5) translateY(10px)}
+  to  {opacity:1;transform:scale(1)  translateY(0)}
+}
+@keyframes plainReveal{
+  from{opacity:0;transform:scale(.7) translateY(16px);filter:blur(8px)}
+  to  {opacity:1;transform:scale(1)  translateY(0);filter:blur(0)}
+}
+
 /* ── RESPONSIVE ── */
 @media(max-width:600px){
   .step-box{width:58px;height:58px}
-  .arr-track{width:12px}
+  .arr-track{width:10px}
   .input-row{flex-direction:column}
   .btn-row{width:100%}
   .btn{flex:1;justify-content:center}
+  .final-plain{letter-spacing:3px}
 }
 </style>
 </head>
@@ -552,6 +628,12 @@ body::after{
       </div>
     </div>
 
+    <!-- FINAL RESULT BOX -->
+    <div class="final-box" id="finalBox">
+      <div class="final-label" id="finalLabel">Final Ciphertext</div>
+      <div class="final-content" id="finalContent"></div>
+    </div>
+
     <!-- MOD HINT -->
     <div class="mod-hint">
       inverse key: <span>3 × 171 ≡ 1 (mod 256)</span> · decrypt uses ×171
@@ -591,24 +673,27 @@ body::after{
 })();
 
 /* ══════════════════════════════════
-   ARXM-256 MATH
+   ARXM-256 MATH  (position-indexed)
 ══════════════════════════════════ */
 const rotL=(b,n)=>{b&=0xFF;n&=7;return((b<<n)|(b>>(8-n)))&0xFF};
 const rotR=(b,n)=>{b&=0xFF;n&=7;return((b>>n)|(b<<(8-n)))&0xFF};
 
-function encrypt(p){
-  const a=(p+17)&0xFF;
-  const r=rotL(a,5);
-  const x=(r^26)&0xFF;
-  const m=(x*3)&0xFF;
-  return[p,a,r,x,m];
+// Returns [input, temp1, temp2, temp3, cipher, cipher]  (6 values for 6 steps)
+function encryptByte(p,i){
+  const t1=(p+17+i)&0xFF;
+  const t2=rotL(t1,5);
+  const t3=(t2^(26+i))&0xFF;
+  const c=(t3*3)&0xFF;
+  return[p,t1,t2,t3,c,c];
 }
-function decrypt(c){
-  const x=(c*171)&0xFF;
-  const r=(x^26)&0xFF;
-  const a=rotR(r,5);
-  const p=(a-17+256)&0xFF;
-  return[c,x,r,a,p];
+
+// Returns [cipher, temp1, temp2, temp3, plain, plain]
+function decryptByte(c,i){
+  const t1=(c*171)&0xFF;
+  const t2=(t1^(26+i))&0xFF;
+  const t3=rotR(t2,5);
+  const p=(t3-17-i+512)&0xFF;
+  return[c,t1,t2,t3,p,p];
 }
 
 const toHex=v=>'0x'+v.toString(16).toUpperCase().padStart(2,'0');
@@ -624,25 +709,22 @@ const charQueue=$('charQueue');
 const progBar=$('progBar');
 const outRow=$('outRow');
 const lockBadge=$('lockBadge'),lockIcon=$('lockIcon'),lockTxt=$('lockTxt');
+const finalBox=$('finalBox'),finalLabel=$('finalLabel'),finalContent=$('finalContent');
 
 const steps=['s0','s1','s2','s3','s4','s5'];
 const arrows=['a0','a1','a2','a3','a4'];
 
 const ENC_CLASSES=['plain','add','rot','xor','mul','cipher'];
 const DEC_CLASSES=['cipher','mul','xor','rot','add','recovered'];
-
-const ENC_OPS=[null,'+17','↺5','⊕26','×3',null];
-const DEC_OPS=[null,'×171','⊕26','↻5','−17',null];
-
-const ENC_LBLS=['Input','Add 17','Rot L5','XOR 26','Mul ×3','Cipher'];
-const DEC_LBLS=['Cipher','×171','XOR 26','Rot R5','Sub 17','Recovered'];
+const ENC_LBLS=['Input','Add+i','Rot L5','XOR+i','Mul ×3','Cipher'];
+const DEC_LBLS=['Cipher','×171','XOR+i','Rot R5','Sub-i','Recovered'];
 
 /* ══════════════════════════════════
    STATE
 ══════════════════════════════════ */
 let running=false;
 let timers=[];
-let encResults=[];   // store cipher bytes for decrypt input
+let encResults=[];
 
 /* ══════════════════════════════════
    HELPERS
@@ -655,14 +737,18 @@ function setStatus(mode,msg){
   sTxt.textContent=msg;
 }
 
+function hideFinalBox(){
+  finalBox.classList.remove('show-enc','show-dec');
+  finalContent.innerHTML='';
+}
+
 function resetPipeline(isEnc){
-  // Set ops/labels for direction
-  const ops=isEnc?ENC_OPS:DEC_OPS;
+  const defOps=isEnc?['?','+17+i','↺5','⊕26+i','×3','C']:['C','×171','⊕26+i','↻5','−17-i','P'];
   const lbls=isEnc?ENC_LBLS:DEC_LBLS;
   steps.forEach((id,i)=>{
     const el=$(id);
     el.className='step';
-    $(`${id}op`).textContent=ops[i]||'?';
+    $(`${id}op`).textContent=defOps[i];
     $(`${id}val`).textContent='';
     $(`${id}lbl`).textContent=lbls[i];
   });
@@ -670,25 +756,23 @@ function resetPipeline(isEnc){
     const el=$(id);
     el.classList.remove('active','rev');
     if(!isEnc)el.classList.add('rev');
-    // reset particle
     const dot=el.querySelector('.arr-dot');
     dot.style.animation='none';void dot.offsetWidth;dot.style.animation='';
   });
   modeLabel.className='pipeline-mode-label '+(isEnc?'mode-enc':'mode-dec');
-  modeLabel.textContent=isEnc?'encryption pipeline':'decryption pipeline';
+  modeLabel.textContent=isEnc?'encryption pipeline  ·  position-indexed':'decryption pipeline  ·  position-indexed';
   outRow.innerHTML='';
   progBar.style.width='0%';
   progBar.className='prog-bar '+(isEnc?'enc-prog':'dec-prog');
-  lockBadge.className='lock-badge '+(isEnc?'enc-badge':'dec-badge');
   lockBadge.classList.remove('show');
+  hideFinalBox();
 }
 
 function activateStep(idx,classType,opVal,byteVal){
   const el=$(steps[idx]);
   el.className='step '+classType;
   if(opVal)$(`${steps[idx]}op`).textContent=opVal;
-  $(`${steps[idx]}val`).textContent=byteVal!==undefined?toHex(byteVal):'';
-  // fire arrow before this step
+  $(`${steps[idx]}val`).textContent=byteVal!==undefined?String(byteVal):'';
   if(idx>0){
     const arr=$(arrows[idx-1]);
     arr.classList.add('active');
@@ -698,20 +782,20 @@ function activateStep(idx,classType,opVal,byteVal){
   }
 }
 
-function addOutputChip(label,hex,isEnc){
+function addOutputChip(label,val,isEnc){
   const chip=document.createElement('div');
   chip.className='out-chip '+(isEnc?'enc-chip':'dec-chip');
-  chip.style.animationDelay=(outRow.children.length*80)+'ms';
-  chip.innerHTML=`<span>${hex}</span><span class="ch-raw">${label}</span>`;
+  chip.style.animationDelay=(outRow.children.length*70)+'ms';
+  chip.innerHTML=`<span>${val}</span><span class="ch-raw">${label}</span>`;
   outRow.appendChild(chip);
 }
 
-function buildCharQueue(chars,isEnc){
+function buildCharQueue(items,isEnc){
   charQueue.innerHTML='';
-  chars.forEach(ch=>{
+  items.forEach((ch,i)=>{
     const d=document.createElement('div');
     d.className='cq-chip';
-    d.textContent=isEnc?`'${ch}'`:toHex(ch.charCodeAt?ch.charCodeAt(0):ch);
+    d.textContent=isEnc?`${ch}[${i}]`:ch;
     charQueue.appendChild(d);
   });
 }
@@ -719,20 +803,17 @@ function buildCharQueue(chars,isEnc){
 /* ══════════════════════════════════
    ANIMATE ONE CHARACTER
 ══════════════════════════════════ */
-const BEAT=520; // ms per step
+const BEAT=500;
 
 function animateChar(values,classes,ops,lbls,charIdx,total,isEnc,onDone){
-  const progress=(charIdx/total)*100;
-  progBar.style.width=progress+'%';
+  progBar.style.width=((charIdx/total)*100)+'%';
 
-  // highlight queue
   const chips=charQueue.querySelectorAll('.cq-chip');
   chips.forEach((c,i)=>{
     c.classList.toggle('current',i===charIdx);
     if(i<charIdx)c.classList.add('done');
   });
 
-  // reset all steps
   steps.forEach((id,i)=>{
     $(id).className='step';
     $(`${id}val`).textContent='';
@@ -743,22 +824,53 @@ function animateChar(values,classes,ops,lbls,charIdx,total,isEnc,onDone){
 
   for(let s=0;s<6;s++){
     ((si)=>{
-      later(()=>{
-        activateStep(si,classes[si],ops[si],values[si]);
-      },si*BEAT);
+      later(()=>{ activateStep(si,classes[si],ops[si],values[si]); },si*BEAT);
     })(s);
   }
 
   later(()=>{
-    // add output chip
     if(isEnc){
-      addOutputChip(`'${String.fromCharCode(values[0])}'`,toHex(values[5]),true);
+      // show decimal cipher value in chip
+      addOutputChip(`'${String.fromCharCode(values[0])}'`,values[5],true);
     } else {
-      addOutputChip(toHex(values[0]),`'${String.fromCharCode(values[5])}'`,false);
+      addOutputChip(String(values[0]),`'${String.fromCharCode(values[5])}'`,false);
     }
-    progBar.style.width=(((charIdx+1)/total)*100)+'%';
+    progBar.style.width=((( charIdx+1)/total)*100)+'%';
     onDone();
-  }, 6*BEAT+100);
+  }, 6*BEAT+120);
+}
+
+/* ══════════════════════════════════
+   FINAL RESULT BOX
+══════════════════════════════════ */
+function showFinalEnc(cipherNums){
+  finalLabel.textContent='Final Ciphertext';
+  finalContent.innerHTML='';
+  // decimal numbers, revealed one by one
+  cipherNums.forEach((n,i)=>{
+    const sp=document.createElement('span');
+    sp.className='final-num';
+    sp.textContent=n;
+    sp.style.animationDelay=(i*90)+'ms';
+    finalContent.appendChild(sp);
+    if(i<cipherNums.length-1){
+      const sep=document.createElement('span');
+      sep.className='final-sep';
+      sep.textContent=' ';
+      finalContent.appendChild(sep);
+    }
+  });
+  finalBox.className='final-box show-enc';
+}
+
+function showFinalDec(plainStr){
+  finalLabel.textContent='Final Decrypted Text';
+  finalContent.innerHTML='';
+  const wrap=document.createElement('span');
+  wrap.className='final-plain';
+  wrap.textContent=plainStr;
+  finalContent.appendChild(wrap);
+  finalBox.className='final-box show-dec';
 }
 
 /* ══════════════════════════════════
@@ -774,12 +886,11 @@ function runEncrypt(){
   const chars=input.split('');
   buildCharQueue(chars,true);
   resetPipeline(true);
-  setStatus('enc','encrypting · processing '+chars.length+' character'+(chars.length>1?'s':''));
+  setStatus('enc','encrypting · '+chars.length+' char'+(chars.length>1?'s':'')+' · position-indexed');
 
   let idx=0;
   function next(){
     if(idx>=chars.length){
-      // done
       running=false;
       btnEnc.disabled=false;btnDec.disabled=false;
       progBar.style.width='100%';
@@ -787,18 +898,24 @@ function runEncrypt(){
       lockBadge.className='lock-badge enc-badge show';
       lockIcon.textContent='🔒';lockTxt.textContent='encrypted';
       charQueue.querySelectorAll('.cq-chip').forEach(c=>c.classList.add('done'));
+      later(()=>showFinalEnc(encResults), 400);
       return;
     }
-    const p=chars[idx].charCodeAt(0);
-    const [p0,a,r,x,m]=encrypt(p);
-    encResults.push(m);
-    const values=[p0,a,r,x,m,m];
-    const classes=ENC_CLASSES;
-    const ops=['?','+17','↺5','⊕26','×3','C'];
-    ops[0]=`'${chars[idx]}'`;
-    animateChar(values,classes,ops,ENC_LBLS,idx,chars.length,true,()=>{
+    const i=idx;
+    const p=chars[i].charCodeAt(0);
+    const vals=encryptByte(p,i);
+    encResults.push(vals[5]);
+    const ops=[
+      `'${chars[i]}'[${i}]`,
+      `+${17+i}`,
+      '↺5',
+      `⊕${26+i}`,
+      '×3',
+      String(vals[5])
+    ];
+    animateChar(vals,ENC_CLASSES,ops,ENC_LBLS,i,chars.length,true,()=>{
       idx++;
-      later(next, 260);
+      later(next,220);
     });
   }
   next();
@@ -808,59 +925,80 @@ function runEncrypt(){
    RUN FULL DECRYPT
 ══════════════════════════════════ */
 function runDecrypt(){
-  // use stored cipher bytes if available, else try raw input as hex/decimal
   let cipherBytes=[];
   if(encResults.length>0){
     cipherBytes=encResults.slice();
   } else {
-    // parse input: could be hex bytes "0xAB 0xCD" or plain text to decrypt
     const raw=txt.value.trim();
     if(!raw){txt.focus();return;}
-    // try to parse space-separated hex
+    // try space-separated decimals first
     const parts=raw.split(/\s+/);
     let ok=true;
     for(const p of parts){
-      const v=parseInt(p,16);
+      const v=parseInt(p,10);
       if(isNaN(v)||v<0||v>255){ok=false;break;}
       cipherBytes.push(v);
     }
     if(!ok){
-      // treat as ASCII input to decrypt
+      // fallback: treat as hex bytes
+      ok=true; cipherBytes=[];
+      for(const p of parts){
+        const v=parseInt(p,16);
+        if(isNaN(v)||v<0||v>255){ok=false;break;}
+        cipherBytes.push(v);
+      }
+    }
+    if(!ok||!cipherBytes.length){
       cipherBytes=raw.split('').map(c=>c.charCodeAt(0));
     }
   }
-
   if(!cipherBytes.length)return;
+
   cancel();running=true;
   btnEnc.disabled=true;btnDec.disabled=true;
 
-  buildCharQueue(cipherBytes,false);
+  // queue shows decimal values
+  charQueue.innerHTML='';
+  cipherBytes.forEach((v,i)=>{
+    const d=document.createElement('div');
+    d.className='cq-chip';
+    d.textContent=`${v}[${i}]`;
+    charQueue.appendChild(d);
+  });
   resetPipeline(false);
-  setStatus('dec','decrypting · processing '+cipherBytes.length+' byte'+(cipherBytes.length>1?'s':''));
+  setStatus('dec','decrypting · '+cipherBytes.length+' byte'+(cipherBytes.length>1?'s':'')+' · position-indexed');
 
-  const decOps=[null,'×171','⊕26','↻5','−17',null];
-  const decClasses=DEC_CLASSES;
-
+  let decText='';
   let idx=0;
   function next(){
     if(idx>=cipherBytes.length){
       running=false;
       btnEnc.disabled=false;btnDec.disabled=false;
       progBar.style.width='100%';
-      setStatus('done','decryption complete · original text restored');
+      setStatus('done','decryption complete · text restored');
       lockBadge.className='lock-badge dec-badge show';
       lockIcon.textContent='🔓';lockTxt.textContent='decrypted';
       charQueue.querySelectorAll('.cq-chip').forEach(c=>c.classList.add('done'));
       encResults=[];
+      later(()=>showFinalDec(decText), 400);
       return;
     }
-    const c=cipherBytes[idx];
-    const [c0,x,r,a,p]=decrypt(c);
-    const values=[c0,x,r,a,p,p];
-    const ops=[toHex(c0),'×171','⊕26','↻5','−17',`'${String.fromCharCode(p)}'`];
-    animateChar(values,decClasses,ops,DEC_LBLS,idx,cipherBytes.length,false,()=>{
+    const i=idx;
+    const c=cipherBytes[i];
+    const vals=decryptByte(c,i);
+    const plainChar=String.fromCharCode(vals[5]);
+    decText+=plainChar;
+    const ops=[
+      String(c)+'['+i+']',
+      '×171',
+      `⊕${26+i}`,
+      '↻5',
+      `−${17+i}`,
+      `'${plainChar}'`
+    ];
+    animateChar(vals,DEC_CLASSES,ops,DEC_LBLS,i,cipherBytes.length,false,()=>{
       idx++;
-      later(next,260);
+      later(next,220);
     });
   }
   next();
@@ -871,13 +1009,11 @@ function runDecrypt(){
 ══════════════════════════════════ */
 btnEnc.addEventListener('click',runEncrypt);
 btnDec.addEventListener('click',runDecrypt);
-txt.addEventListener('keydown',e=>{
-  if(e.key==='Enter')runEncrypt();
-});
+txt.addEventListener('keydown',e=>{ if(e.key==='Enter')runEncrypt(); });
 
-// initial idle state
-steps.forEach((id,i)=>{
-  $(`${id}op`).textContent=ENC_OPS[i]||['?','','','','','C'][i];
+// idle labels
+['s0','s1','s2','s3','s4','s5'].forEach((id,i)=>{
+  $(`${id}op`).textContent=[`?`,'+17+i','↺5','⊕26+i','×3','C'][i];
   $(`${id}lbl`).textContent=ENC_LBLS[i];
 });
 </script>
